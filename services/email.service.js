@@ -68,14 +68,23 @@ async function dispatchEmail({ to, replyTo, subject, html, text, fromName, clien
       });
       const bodyText = await resp.text().catch(() => "");
       const isGoogleLogin = bodyText.includes("accounts.google.com") || bodyText.includes("ServiceLogin");
-      if (resp.ok && !isGoogleLogin) {
+      let parsedJson = null;
+      try {
+        parsedJson = JSON.parse(bodyText);
+      } catch (_) {}
+
+      const scriptFailed = parsedJson && parsedJson.success === false;
+
+      if (resp.ok && !isGoogleLogin && !scriptFailed) {
         console.log(`✅ [EmailService:Webhook] Delivered to ${to} via Google Apps Script Webhook`);
         return { success: true, provider: "webhook" };
       }
       console.warn(
-        `⚠️ [EmailService:Webhook] Failed (HTTP ${resp.status}). ${
+        `⚠️ [EmailService:Webhook] Failed (HTTP ${resp.status}) for ${to}. ${
           isGoogleLogin
             ? "Google returned a Sign-In page — ensure Web App 'Who has access' is set to 'Anyone' and URL ends with /exec."
+            : scriptFailed
+            ? `Script error: ${parsedJson.error}`
             : bodyText.slice(0, 200)
         }`
       );
@@ -435,17 +444,26 @@ export async function sendContactInquiryNotification(contactData) {
   };
 
   try {
-    const [ownerRes, clientRes] = await Promise.allSettled([
-      dispatchEmail({
-        to: OWNER_EMAIL,
-        replyTo: email,
-        subject: ownerMailOptions.subject,
-        html: ownerMailOptions.html,
-        text: `New Inquiry from ${name} (${email}): ${message}`,
-        fromName: name || "W3 Lalit Portfolio",
-        clientData: contactData,
-      }),
-      dispatchEmail({
+    // Dispatch sequentially to prevent concurrent execution throttling on Google Apps Script
+    const ownerRes = await dispatchEmail({
+      to: OWNER_EMAIL,
+      replyTo: email,
+      subject: ownerMailOptions.subject,
+      html: ownerMailOptions.html,
+      text: `New Inquiry from ${name} (${email}): ${message}`,
+      fromName: name || "W3 Lalit Portfolio",
+      clientData: contactData,
+    });
+
+    if (!ownerRes?.success) {
+      console.warn("⚠️ [EmailService] Failed to send owner alert:", ownerRes?.error || ownerRes?.reason);
+    } else {
+      console.log("✅ [EmailService] Inquiry notification delivered to", OWNER_EMAIL);
+    }
+
+    // Send confirmation receipt to client (skip duplicate if client used owner's own email)
+    if (email && email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+      const clientRes = await dispatchEmail({
         to: email,
         replyTo: OWNER_EMAIL,
         subject: clientMailOptions.subject,
@@ -453,19 +471,27 @@ export async function sendContactInquiryNotification(contactData) {
         text: `Thank you for reaching out, ${name}! Lalit Saini will reply within 24 hours.`,
         fromName: "Lalit Saini",
         clientData: contactData,
-      }),
-    ]);
+      });
 
-    if (ownerRes.status === "rejected" || !ownerRes.value?.success) {
-      console.warn("⚠️ [EmailService] Failed to send owner alert:", ownerRes.reason?.message || ownerRes.value?.error);
+      if (!clientRes?.success) {
+        console.warn("⚠️ [EmailService] Failed to send client confirmation:", clientRes?.error || clientRes?.reason);
+      } else {
+        console.log("✅ [EmailService] Confirmation receipt delivered to client", email);
+      }
     } else {
-      console.log("✅ [EmailService] Inquiry notification delivered to", OWNER_EMAIL);
-    }
-
-    if (clientRes.status === "rejected" || !clientRes.value?.success) {
-      console.warn("⚠️ [EmailService] Failed to send client confirmation:", clientRes.reason?.message || clientRes.value?.error);
-    } else {
-      console.log("✅ [EmailService] Confirmation receipt delivered to client", email);
+      // Still send client confirmation if testing with owner's email
+      const clientRes = await dispatchEmail({
+        to: email,
+        replyTo: OWNER_EMAIL,
+        subject: clientMailOptions.subject,
+        html: clientMailOptions.html,
+        text: `Thank you for reaching out, ${name}! Lalit Saini will reply within 24 hours.`,
+        fromName: "Lalit Saini",
+        clientData: contactData,
+      });
+      if (clientRes?.success) {
+        console.log("✅ [EmailService] Confirmation receipt delivered to client", email);
+      }
     }
 
     return { success: true };
