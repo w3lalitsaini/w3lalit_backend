@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import { readCollection } from "../utils/storage.js";
 
+const getJwtSecret = () => process.env.JWT_SECRET || "w3lalit_secure_dev_jwt_secret_2026";
+
 export const adminAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -14,19 +16,18 @@ export const adminAuth = async (req, res, next) => {
     }
 
     const token = authHeader.split(" ")[1];
-    const secret = process.env.JWT_SECRET || "fallback_secret";
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, getJwtSecret());
 
     let user = null;
     if (mongoose.connection.readyState === 1) {
       user = await User.findById(decoded.id);
     } else {
       const localUsers = readCollection("users");
-      user = localUsers.find((u) => u._id === decoded.id || u.email === decoded.email);
+      user = localUsers.find((u) => u._id === decoded.id || u.email?.toLowerCase() === decoded.email?.toLowerCase());
     }
 
-    // Allow if user is admin role or matched owner email
-    const isOwner = decoded.email === "Sainilalit2751@gmail.com";
+    // Allow if user is admin role or matched owner email (case-insensitive)
+    const isOwner = decoded.email?.toLowerCase() === "sainilalit2751@gmail.com";
     if (!user && !isOwner) {
       return res.status(401).json({ success: false, message: "User not found" });
     }

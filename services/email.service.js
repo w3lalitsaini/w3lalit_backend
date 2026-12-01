@@ -534,37 +534,54 @@ export async function sendNewsletterWelcomeEmail(subscriberEmail) {
   }
 }
 
+export function getEmailTransportStatus() {
+  if (process.env.EMAIL_WEBHOOK_URL || process.env.GMAIL_WEBHOOK_URL) return "webhook_https";
+  if (process.env.RESEND_API_KEY) return "resend_https";
+  if (process.env.BREVO_API_KEY) return "brevo_https";
+  if (process.env.WEB3FORMS_ACCESS_KEY) return "web3forms_https";
+  if (process.env.SMTP_PASSWORD) return "smtp_fallback";
+  return "unconfigured";
+}
+
 /**
- * Send Admin Security Alert (On Login / Auth Event)
+ * Send Admin Security Alert (On Login / Password Change)
  */
 export async function sendAdminSecurityAlert(userEmail, meta = {}) {
-  const alertOptions = {
-    from: FROM_EMAIL,
-    to: OWNER_EMAIL,
-    subject: `[Security Alert] Admin Portal Sign-in Detected`,
-    html: `
-      <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 6px;">
-        <h3 style="color: #0f172a; margin-top: 0;">Admin Portal Sign-In Notification</h3>
-        <p>Your administrative account was just accessed on the W3 Lalit Portfolio control center.</p>
-        <ul>
-          <li><strong>User:</strong> ${userEmail}</li>
-          <li><strong>Timestamp:</strong> ${new Date().toLocaleString()}</li>
-          ${meta.ip ? `<li><strong>IP Address:</strong> ${meta.ip}</li>` : ""}
-          ${meta.userAgent ? `<li><strong>Device:</strong> ${meta.userAgent}</li>` : ""}
-        </ul>
-        <p style="font-size: 12px; color: #64748b;">If this was you, you can safely disregard this alert.</p>
+  const eventTitle = meta.event || "Admin Portal Sign-In Detected";
+  const timestamp = new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+  const alertHtml = `
+    <!DOCTYPE html>
+    <html>
+    <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+      <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+        <div style="background: #0f172a; padding: 22px 24px; color: #ffffff; border-bottom: 3px solid #f59e0b;">
+          <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fbbf24; margin-bottom: 6px;">🔒 SECURITY NOTIFICATION</div>
+          <h2 style="margin: 0; font-size: 19px; font-weight: 700;">${eventTitle}</h2>
+        </div>
+        <div style="padding: 22px 24px; color: #1e293b; font-size: 14px; line-height: 1.6;">
+          <p style="margin: 0 0 14px 0;">Your W3 Lalit Portfolio Admin Portal recorded an authentication event:</p>
+          <table style="width: 100%; border-collapse: collapse; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <tr><td style="padding: 8px 12px; color: #64748b; width: 110px;"><strong>Account:</strong></td><td style="padding: 8px 12px; color: #0f172a;">${userEmail}</td></tr>
+            <tr><td style="padding: 8px 12px; color: #64748b;"><strong>Time:</strong></td><td style="padding: 8px 12px; color: #0f172a;">${timestamp}</td></tr>
+            ${meta.ip ? `<tr><td style="padding: 8px 12px; color: #64748b;"><strong>IP Address:</strong></td><td style="padding: 8px 12px; color: #0f172a;">${meta.ip}</td></tr>` : ""}
+            ${meta.userAgent ? `<tr><td style="padding: 8px 12px; color: #64748b;"><strong>Device:</strong></td><td style="padding: 8px 12px; color: #475569; font-size: 12px;">${meta.userAgent}</td></tr>` : ""}
+          </table>
+          <p style="margin: 16px 0 0 0; font-size: 12px; color: #64748b;">If this was you, no action is needed. If not, change your admin password immediately.</p>
+        </div>
       </div>
-    `,
-  };
+    </body>
+    </html>
+  `;
 
   try {
-    await dispatchEmail({
+    return await dispatchEmail({
       to: OWNER_EMAIL,
-      subject: alertOptions.subject,
-      html: alertOptions.html,
+      subject: `🔒 [Security] ${eventTitle} — W3 Lalit Admin`,
+      html: alertHtml,
+      text: `${eventTitle} for ${userEmail} at ${timestamp} from IP ${meta.ip || "unknown"}`,
       fromName: "W3 Lalit Security",
     });
-    return { success: true };
   } catch (err) {
     console.warn("⚠️ [EmailService] Security alert email failed:", err.message);
     return { success: false, error: err.message };

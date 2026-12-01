@@ -2,7 +2,7 @@ import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
-import { insertItem, readCollection } from "../utils/storage.js";
+import { insertItem, readCollection, updateItem } from "../utils/storage.js";
 import { sendAdminSecurityAlert } from "../services/email.service.js";
 
 const getJwtSecret = () => process.env.JWT_SECRET || "w3lalit_secure_dev_jwt_secret_2026";
@@ -137,6 +137,71 @@ export const login = async (req, res) => {
         email: user.email,
         role: user.role || "admin",
       },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Server error", error: error.message });
+  }
+};
+
+export const getMe = async (req, res) => {
+  res.status(200).json({
+    success: true,
+    user: {
+      id: req.user._id || req.user.id,
+      name: req.user.name || "Lalit Saini",
+      email: req.user.email,
+      role: req.user.role || "admin",
+    },
+  });
+};
+
+export const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password and a new password (min 6 characters) are required.",
+      });
+    }
+
+    const cleanEmail = req.user.email?.toLowerCase();
+    let user = null;
+
+    if (mongoose.connection.readyState === 1) {
+      user = await User.findOne({ email: cleanEmail });
+    } else {
+      const localUsers = readCollection("users");
+      user = localUsers.find((u) => u.email?.toLowerCase() === cleanEmail);
+    }
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "Admin user not found." });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: "Current password is incorrect." });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    if (mongoose.connection.readyState === 1) {
+      user.password = hashedPassword;
+      await user.save();
+    } else {
+      updateItem("users", user._id, { password: hashedPassword });
+    }
+
+    // Notify admin email of password change
+    sendAdminSecurityAlert(user.email, {
+      ip: req.ip || req.headers["x-forwarded-for"] || "127.0.0.1",
+      userAgent: req.headers["user-agent"],
+      event: "Admin Password Updated",
+    }).catch(() => {});
+
+    res.status(200).json({
+      success: true,
+      message: "Admin password updated successfully! A security notification has been dispatched.",
     });
   } catch (error) {
     res.status(500).json({ success: false, message: "Server error", error: error.message });

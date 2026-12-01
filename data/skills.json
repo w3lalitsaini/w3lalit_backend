@@ -107,5 +107,58 @@
     "usedIn": [
       "W3Lalit Live Ecosystem"
     ]
+  },
+  {
+    "name": "HTML5 & Semantic CSS3",
+    "category": "frontend",
+    "icon": "html",
+    "badge": "FOUNDATION",
+    "description": "Accessible semantic markup, ARIA landmarks, SEO-friendly document structure, and zero-CLS responsive layouts.",
+    "usedIn": [
+      "Rangilo Rajasthan",
+      "W3Lalit Portfolio"
+    ]
+  },
+  {
+    "name": "GraphQL & WebSockets",
+    "category": "backend",
+    "icon": "hub",
+    "badge": "REALTIME",
+    "description": "Typed schema queries, real-time bi-directional event streams, and live telemetry updates.",
+    "usedIn": [
+      "SaaS Telemetry",
+      "Admin Portal"
+    ]
+  },
+  {
+    "name": "PostgreSQL & SQL",
+    "category": "database",
+    "icon": "storage",
+    "badge": "RELATIONAL",
+    "description": "Relational schema normalization, foreign key constraints, complex joins, and ACID-compliant transactions.",
+    "usedIn": [
+      "Business ERP",
+      "Analytics"
+    ]
+  },
+  {
+    "name": "Redis Caching & Prisma",
+    "category": "database",
+    "icon": "bolt",
+    "badge": "CACHE / ORM",
+    "description": "In-memory response caching, session stores, and type-safe database migrations with Prisma ORM.",
+    "usedIn": [
+      "High-Traffic APIs"
+    ]
+  },
+  {
+    "name": "Core Web Vitals & Technical SEO",
+    "category": "tools",
+    "icon": "speed",
+    "badge": "PERFORMANCE",
+    "description": "Lighthouse 95+ optimization, WebP asset compression, JSON-LD structured data, and canonical metadata.",
+    "usedIn": [
+      "All Production Sites"
+    ]
   }
 ]

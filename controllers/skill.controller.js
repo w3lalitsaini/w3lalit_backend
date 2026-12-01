@@ -3,9 +3,16 @@ import Skill from "../models/skill.model.js";
 import { SEED_SKILLS } from "../data/seedSkills.js";
 import { readCollection, writeCollection, insertItem, deleteItem } from "../utils/storage.js";
 
-// Initialize local skills cache if empty
-if (readCollection("skills").length === 0) {
+// Sync all SEED_SKILLS into local skills cache so new default skills are always saved in backend
+const existingSkills = readCollection("skills");
+if (existingSkills.length === 0) {
   writeCollection("skills", SEED_SKILLS);
+} else {
+  const existingNames = new Set(existingSkills.map((s) => s.name));
+  const missing = SEED_SKILLS.filter((s) => !existingNames.has(s.name));
+  if (missing.length > 0) {
+    writeCollection("skills", [...existingSkills, ...missing]);
+  }
 }
 
 export const getAllSkills = async (req, res) => {
@@ -14,13 +21,18 @@ export const getAllSkills = async (req, res) => {
 
     let skills = [];
     if (mongoose.connection.readyState === 1) {
+      const totalInDb = await Skill.countDocuments();
+      if (totalInDb === 0) {
+        await Skill.insertMany(SEED_SKILLS);
+      } else if (totalInDb < SEED_SKILLS.length) {
+        const dbNames = new Set((await Skill.find({}, "name")).map((s) => s.name));
+        const missingDb = SEED_SKILLS.filter((s) => !dbNames.has(s.name));
+        if (missingDb.length > 0) {
+          await Skill.insertMany(missingDb);
+        }
+      }
       const query = category && category !== "all" ? { category } : {};
       skills = await Skill.find(query).sort({ createdAt: 1 });
-      if (skills.length === 0) {
-        skills = category && category !== "all"
-          ? SEED_SKILLS.filter((s) => s.category === category)
-          : SEED_SKILLS;
-      }
     } else {
       skills = readCollection("skills");
       if (!skills || skills.length === 0) {

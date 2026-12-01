@@ -10,6 +10,7 @@ import NewsletterRouter from "./routes/newsletter.routes.js";
 import ProjectRouter from "./routes/project.routes.js";
 import TestimonialRouter from "./routes/testimonial.routes.js";
 import SkillRouter from "./routes/skill.routes.js";
+import { getEmailTransportStatus } from "./services/email.service.js";
 
 dotenv.config();
 
@@ -41,6 +42,7 @@ const getHealthStatus = () => ({
     state: mongoose.connection.readyState === 1 ? "connected" : "fallback_storage",
     readyState: mongoose.connection.readyState,
   },
+  emailTransport: getEmailTransportStatus(),
   endpoints: {
     health: "/api/health",
     contactSubmit: "POST /contact/submit",
