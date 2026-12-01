@@ -56,6 +56,7 @@ async function dispatchEmail({ to, replyTo, subject, html, text, fromName, clien
       const resp = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        redirect: "follow",
         body: JSON.stringify({
           to,
           replyTo: replyTo || to,
@@ -65,10 +66,19 @@ async function dispatchEmail({ to, replyTo, subject, html, text, fromName, clien
           fromName: fromName || "W3 Lalit Portfolio",
         }),
       });
-      if (resp.ok) {
+      const bodyText = await resp.text().catch(() => "");
+      const isGoogleLogin = bodyText.includes("accounts.google.com") || bodyText.includes("ServiceLogin");
+      if (resp.ok && !isGoogleLogin) {
         console.log(`✅ [EmailService:Webhook] Delivered to ${to} via Google Apps Script Webhook`);
         return { success: true, provider: "webhook" };
       }
+      console.warn(
+        `⚠️ [EmailService:Webhook] Failed (HTTP ${resp.status}). ${
+          isGoogleLogin
+            ? "Google returned a Sign-In page — ensure Web App 'Who has access' is set to 'Anyone' and URL ends with /exec."
+            : bodyText.slice(0, 200)
+        }`
+      );
     } catch (err) {
       console.warn(`⚠️ [EmailService:Webhook] Dispatch error:`, err.message);
     }
