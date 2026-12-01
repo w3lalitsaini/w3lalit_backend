@@ -115,6 +115,8 @@ async function dispatchEmail({ to, replyTo, subject, html, text, fromName, clien
         console.log(`✅ [EmailService:Resend] Delivered to ${to} via Resend API`);
         return { success: true, provider: "resend" };
       }
+      const errBody = await resp.text().catch(() => "");
+      console.warn(`⚠️ [EmailService:Resend] Failed (HTTP ${resp.status}) for ${to}:`, errBody.slice(0, 200));
     } catch (err) {
       console.warn(`⚠️ [EmailService:Resend] Dispatch error:`, err.message);
     }
