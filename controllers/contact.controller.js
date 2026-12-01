@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Contact from "../models/contact.model.js";
 import { insertItem, readCollection, updateItem, deleteItem } from "../utils/storage.js";
 import { sendContactInquiryNotification } from "../services/email.service.js";
+import { sendWhatsAppLeadAlert } from "../services/whatsapp.service.js";
 
 export const contactSubmit = async (req, res) => {
   try {
@@ -49,9 +50,13 @@ export const contactSubmit = async (req, res) => {
       niche: contactPayload.niche,
     });
 
-    // Asynchronously dispatch email notification and confirmation receipt (non-blocking)
+    // Asynchronously dispatch email notification, client confirmation receipt, and WhatsApp lead alert (non-blocking)
     sendContactInquiryNotification(contactPayload).catch((emailErr) => {
       console.warn("⚠️ Non-fatal: Email notification error:", emailErr.message);
+    });
+
+    sendWhatsAppLeadAlert(contactPayload).catch((waErr) => {
+      console.warn("⚠️ Non-fatal: WhatsApp alert error:", waErr.message);
     });
 
     res.status(200).json({

@@ -43,6 +43,7 @@ const getHealthStatus = () => ({
     readyState: mongoose.connection.readyState,
   },
   emailTransport: getEmailTransportStatus(),
+  whatsappAlert: Boolean(process.env.CALLMEBOT_APIKEY),
   endpoints: {
     health: "/api/health",
     contactSubmit: "POST /contact/submit",
