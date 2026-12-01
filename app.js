@@ -11,6 +11,7 @@ import ProjectRouter from "./routes/project.routes.js";
 import TestimonialRouter from "./routes/testimonial.routes.js";
 import SkillRouter from "./routes/skill.routes.js";
 import { getEmailTransportStatus } from "./services/email.service.js";
+import { getWhatsAppTransportStatus } from "./services/whatsapp.service.js";
 
 dotenv.config();
 
@@ -43,7 +44,7 @@ const getHealthStatus = () => ({
     readyState: mongoose.connection.readyState,
   },
   emailTransport: getEmailTransportStatus(),
-  whatsappAlert: Boolean(process.env.CALLMEBOT_APIKEY),
+  whatsappTransport: getWhatsAppTransportStatus(),
   endpoints: {
     health: "/api/health",
     contactSubmit: "POST /contact/submit",
