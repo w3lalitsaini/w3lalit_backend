@@ -11,7 +11,6 @@ import ProjectRouter from "./routes/project.routes.js";
 import TestimonialRouter from "./routes/testimonial.routes.js";
 import SkillRouter from "./routes/skill.routes.js";
 import { getEmailTransportStatus } from "./services/email.service.js";
-import { getWhatsAppTransportStatus } from "./services/whatsapp.service.js";
 
 dotenv.config();
 
@@ -44,7 +43,6 @@ const getHealthStatus = () => ({
     readyState: mongoose.connection.readyState,
   },
   emailTransport: getEmailTransportStatus(),
-  whatsappTransport: getWhatsAppTransportStatus(),
   endpoints: {
     health: "/api/health",
     contactSubmit: "POST /contact/submit",
@@ -66,25 +64,6 @@ app.get("/", (req, res) => {
 
 app.get("/api/health", (req, res) => {
   res.status(200).json(getHealthStatus());
-});
-
-// Meta WhatsApp Webhook Verification & Event Receiver
-app.get("/api/whatsapp/webhook", (req, res) => {
-  const mode = req.query["hub.mode"];
-  const token = req.query["hub.verify_token"];
-  const challenge = req.query["hub.challenge"];
-  const expectedToken = process.env.META_WHATSAPP_VERIFY_TOKEN || "w3lalit_whatsapp_verify_2026";
-
-  if (mode === "subscribe" && token === expectedToken) {
-    console.log("✅ [WhatsApp:Webhook] Meta webhook verified successfully.");
-    return res.status(200).send(challenge);
-  }
-  return res.sendStatus(403);
-});
-
-app.post("/api/whatsapp/webhook", (req, res) => {
-  // Acknowledge Meta webhook delivery/incoming events
-  res.sendStatus(200);
 });
 
 // Mounted Routes
