@@ -3,9 +3,16 @@ import Project from "../models/project.model.js";
 import { SEED_PROJECTS } from "../data/seedData.js";
 import { readCollection, writeCollection, insertItem, deleteItem, updateItem } from "../utils/storage.js";
 
-// Initialize local projects cache if empty
-if (readCollection("projects").length === 0) {
+// Sync SEED_PROJECTS into local projects cache so best flagship projects are always saved
+const existingProjects = readCollection("projects");
+if (existingProjects.length === 0) {
   writeCollection("projects", SEED_PROJECTS);
+} else {
+  const existingSlugs = new Set(existingProjects.map((p) => p.slug));
+  const missingProjects = SEED_PROJECTS.filter((p) => !existingSlugs.has(p.slug));
+  if (missingProjects.length > 0) {
+    writeCollection("projects", [...existingProjects, ...missingProjects]);
+  }
 }
 
 export const getAllProjects = async (req, res) => {
@@ -14,6 +21,17 @@ export const getAllProjects = async (req, res) => {
 
     let projects = [];
     if (mongoose.connection.readyState === 1) {
+      const totalInDb = await Project.countDocuments();
+      if (totalInDb === 0) {
+        await Project.insertMany(SEED_PROJECTS);
+      } else if (totalInDb < SEED_PROJECTS.length) {
+        const dbSlugs = new Set((await Project.find({}, "slug")).map((p) => p.slug));
+        const missingDb = SEED_PROJECTS.filter((p) => !dbSlugs.has(p.slug));
+        if (missingDb.length > 0) {
+          await Project.insertMany(missingDb);
+        }
+      }
+
       const query = {};
       if (category && category !== "all") query.category = category;
       if (featured === "true") query.featured = true;
@@ -26,9 +44,6 @@ export const getAllProjects = async (req, res) => {
         ];
       }
       projects = await Project.find(query).sort({ featured: -1, createdAt: -1 });
-      if (projects.length === 0) {
-        projects = SEED_PROJECTS;
-      }
     } else {
       projects = readCollection("projects");
       if (!projects || projects.length === 0) {
